@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<title>予約システム</title>
+<style>
+	/* 8つの箱を包む親 */
+	    .reservation-table {
+	        display: flex;
+	        width: 100%;
+	        border-top: 1px solid #ccc;
+	        border-left: 1px solid #ccc;
+	    }
+
+	    /* 共通の箱スタイル */
+	    .table-cell {
+	        border-right: 1px solid #ccc;
+	        border-bottom: 1px solid #ccc;
+	        padding: 10px;
+	        min-height: 300px; /* 高さを揃える */
+	    }
+
+	    /* 左端（顧客）の箱：少し幅を広くする */
+	    .customer-column {
+	        flex: 1.5; 
+	        background-color: #f9f9f9;
+	    }
+
+	    /* 曜日（7つ）の箱：均等な幅にする */
+	    .day-column {
+	        flex: 1;
+	        text-align: center;
+	    }
+</style>
+</head>
+<body>
+    <div style="margin-bottom: 10px;">
+        <a th:if="${week > 0}" th:href="@{/(week=${week-1})}">←前の週</a>
+        <a th:if="${week < 4}" th:href="@{/(week=${week+1})}">次の週→</a>
+    </div>
+
+    <div class="reservation-table">
+        
+        <div class="table-cell customer-column">
+            <strong>顧客一覧</strong>
+            <form action="/add" method="post" style="margin-top: 0px;">
+                <input type="text" name="title" style="width: 70%;">
+                <button type="submit">追加</button>
+            </form>
+            <div th:each="kyakuName, stat : ${cos}" style="margin-top: 10px; border-bottom: 1px solid #eee;">
+                <span th:text="${kyakuName}"></span>
+                <form action="/delete" method="post" style="display:inline; float:right;">
+                    <input type="hidden" name="index" th:value="${stat.index}">
+                    <button type="submit">×</button>
+                </form>
+            </div>
+        </div>
+
+        <div th:each="day : ${days}" class="table-cell day-column">
+            <strong><span th:text="${day}"></span>日</strong>
+            <div style="margin-top: 10px; border: 1px dashed #ddd; height: 80%;">
+                </div>
+        </div>
+
+    </div>
+</body>
+</html>
