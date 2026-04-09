@@ -4,37 +4,65 @@
 <meta charset="UTF-8">
 <title>予約システム</title>
 <style>
-	/* 8つの箱を包む親 */
+	
 	    .reservation-table {
 	        width: 100%;
 	        border-collapse: collapse;
 			table-layout: fixed;
 	    }
 		.reservation-table th , .reservation-table td {
-			        border: 1px solid #ccc ;
-					padding: 10px;
+			border: 1px solid #ccc ;
+			padding: 10px;
 		}
 		.reservation-table th {
 			background-color: #f2f2f2;
+			padding: 10px;
 		}
 		.reservation-table td {
-		        height: 60px;
+			height: 60px;
 		 }
 		 .customer-col {
-		         width: 20%;
+			width: 25%;
 		 }
 		 .add-form {
 			display: flex;
+			width: 100%;   
 		    gap: 5px;
-		    margin-bottom: 10px;
+		    margin-bottom: 5px;
 		 }
-		 .add-form input { flex: 1; }
+		 .add-form input {
+		     flex: 1;
+		     min-width: 0; 
+		 }
+
+		 .add-form button {
+		     flex-shrink: 0; 
+		 }
+		 .select-cell{
+			display: block;    /* ブロック要素にして幅・高さを持たせる */
+			width: 90%;
+			height: 90%;
+			background-color: transparent;
+			transition: background-color 0;
+		 }
+		 .select-cell:hover {
+		     background-color: greenyellow; 
+		     cursor: pointer;
+		 }
+
+		 .select-cell:active {
+		     background-color: blue;
+		 }
+		 .select-cell.reserved {
+		     background-color: blue !important;
+		 }
 </style>
 </head>
 <body>
     <div style="margin-bottom: 10px;">
         <a th:if="${week > 0}" th:href="@{/(week=${week-1})}">←前の週</a>
         <a th:if="${week < 4}" th:href="@{/(week=${week+1})}">次の週→</a>
+		<strong>白:予約可　青:予約済</strong>
     </div>
 
     <table class="reservation-table">
@@ -62,6 +90,8 @@
                     </form>
 				</td>
 				<td th:each="day : ${days}">
+					<a th:href="@{/reserve(customer=${stat.index}, day=${day})}" class="select-cell"
+					th:classappend="${yoyakuList.contains(stat.index + '-' + day)} ? 'reserved' : ''">&nbsp;</a>
 					</td>
             </tr>
 		</tbody>
