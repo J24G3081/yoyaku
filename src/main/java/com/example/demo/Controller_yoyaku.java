@@ -32,9 +32,8 @@ public class Controller_yoyaku {
 		yoyaku(); 
 
 	    model.addAttribute("week", week);
-	    model.addAttribute("days", weeks.get(week)); // ← 今の週だけ渡す
+	    model.addAttribute("days", weeks.get(week)); 
 	    model.addAttribute("cos" , kyaku);
-	 // 予約リストも画面に送る
 	    model.addAttribute("yoyakuList", yoyakuList);
 		return "index";
 	    
@@ -44,10 +43,8 @@ public class Controller_yoyaku {
 	public String reserve(@RequestParam("customer") int customer, @RequestParam("day") int day) {
 		String key = customer + "-"+ day;
 		if (yoyakuList.contains(key)) {
-	        // すでにリストにあるなら、削除（キャンセル）
 	        yoyakuList.remove(key);
 	    } else {
-	        // リストにないなら、追加（予約）
 	        yoyakuList.add(key);
 	    }
         return "redirect:/";
