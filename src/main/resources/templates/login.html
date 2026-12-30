@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>ログイン</title>
+</head>
+<body>
+    <form th:action="@{/login}" method="post">
+        ユーザーID :
+        <input type="text" id="userId" name="username" placeholder="IDを入力してください" required>
+        <input type="button" value="クリア" onclick="document.getElementById('userId').value=''">
+        <br><br>
+        パスワード：
+        <input type="password" id="password" name="password" placeholder="パスワードを入力してください" required>
+        <input type="button" value="クリア" onclick="document.getElementById('password').value=''">
+        <br><br>
+        <input type="submit" value="ログイン">
+    </form>
+</body>
+</html>

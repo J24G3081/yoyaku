@@ -1,100 +1,94 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
 <head>
-<meta charset="UTF-8">
-<title>予約システム</title>
-<style>
-	
-	    .reservation-table {
-	        width: 100%;
-	        border-collapse: collapse;
-			table-layout: fixed;
-	    }
-		.reservation-table th , .reservation-table td {
-			border: 1px solid #ccc ;
-			padding: 10px;
-		}
-		.reservation-table th {
-			background-color: #f2f2f2;
-			padding: 10px;
-		}
-		.reservation-table td {
-			height: 60px;
-		 }
-		 .customer-col {
-			width: 25%;
-		 }
-		 .add-form {
-			display: flex;
-			width: 100%;   
-		    gap: 5px;
-		    margin-bottom: 5px;
-		 }
-		 .add-form input {
-		     flex: 1;
-		     min-width: 0; 
-		 }
-
-		 .add-form button {
-		     flex-shrink: 0; 
-		 }
-		 .select-cell{
-			display: block;    
-			width: 90%;
-			height: 90%;
-			background-color: transparent;
-			transition: background-color 0;
-		 }
-		 .select-cell:hover {
-		     background-color: greenyellow; 
-		     cursor: pointer;
-		 }
-
-		 .select-cell:active {
-		     background-color: blue;
-		 }
-		 .select-cell.reserved {
-		     background-color: blue !important;
-		 }
-</style>
+    <meta charset="UTF-8">
+    <title>予約管理</title>
+    <style>
+        body { font-family: sans-serif; margin: 16px; }
+        .msg { background: #e6f4ea; color: #1e4620; padding: 8px 12px; margin-bottom: 10px; border-radius: 4px; }
+        .err { background: #fce8e6; color: #8c1d18; padding: 8px 12px; margin-bottom: 10px; border-radius: 4px; }
+        .toolbar { margin-bottom: 12px; }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        th, td { border: 1px solid #ccc; text-align: center; vertical-align: middle; padding: 0; }
+        th { background: #f3f4f6; padding: 8px; }
+        .member-cell { padding: 8px; font-weight: bold; }
+        .cell-form { margin: 0; width: 100%; height: 100%; }
+        .slot-btn {
+            width: 100%;
+            height: 52px;
+            border: none;
+            background: #ffffff;
+            color: #666;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .slot-btn:hover { background: #f0f7ff; }
+        .slot-btn.reserved {
+            background: #2563eb;
+            color: #ffffff;
+            font-weight: bold;
+        }
+        .slot-btn.reserved:hover { background: #1d4ed8; }
+    </style>
 </head>
 <body>
-    <div style="margin-bottom: 10px;">
-        <a th:if="${week > 0}" th:href="@{/(week=${week-1})}">←前の週</a>
-        <a th:if="${week < 4}" th:href="@{/(week=${week+1})}">次の週→</a>
-		<strong>白:予約可　青:予約済</strong>
+
+    <div th:if="${message}" class="msg" th:text="${message}"></div>
+    <div th:if="${error}" class="err" th:text="${error}"></div>
+
+    <div class="toolbar">
+        <a th:href="@{/admin(month=${prevMonth}, week=0)}">←前月</a>
+        <strong th:text="${month}" style="margin: 0 8px;"></strong>
+        <a th:href="@{/admin(month=${nextMonth}, week=0)}">次月→</a>
+        |
+        <a th:if="${week > 0}" th:href="@{/admin(month=${month}, week=${week - 1})}">前の週</a>
+        <span th:text="|第${week + 1}週|" style="margin: 0 6px;"></span>
+        <a th:if="${week < maxWeek}" th:href="@{/admin(month=${month}, week=${week + 1})}">次の週→</a>
+        |
+        <span>白：未予約 ／ 青：予約済（クリックで切替）</span>
     </div>
 
-    <table class="reservation-table">
+    <table>
         <thead>
-			<tr>
-				<th class="costomer-col">
-					<strong>顧客一覧</strong>
-					<form action="/add" method="post" class ="add-form">
-						<input type="text" name="title" placeholder="名前">
+            <tr>
+                <th>
+                    <div>会員一覧</div>
+                    <form th:action="@{/members}" method="post" style="margin-top: 6px; display: flex; gap: 4px; justify-content: center;">
+                        <input type="hidden" name="month" th:value="${month}">
+                        <input type="hidden" name="week" th:value="${week}">
+                        <input type="text" name="name" placeholder="名前" style="width: 90px;" required>
                         <button type="submit">追加</button>
                     </form>
-                 </th>
-				 <th th:each="day : ${days}">
-					<span th:text="${day}"></span>
-				 </th>
-			</tr>
-        </thead>
-		<tbody>
-			<tr th:each="kyakuName, stat : ${cos}">
-				<td style="text-align: left;">
-					<span th:text="${kyakuName}"></span>
-                    <form action="/delete" method="post" style="display:inline; float:right;">
-						<input type="hidden" name="index" th:value="${stat.index}">
-                        <button type="submit">×</button>
-                    </form>
-				</td>
-				<td th:each="day : ${days}">
-					<a th:href="@{/reserve(customer=${stat.index}, day=${day})}" class="select-cell"
-					th:classappend="${yoyakuList.contains(stat.index + '-' + day)} ? 'reserved' : ''">&nbsp;</a>
-					</td>
+                </th>
+                <th th:each="day : ${weekDays}" th:text="${#temporals.format(day, 'M/d (E)')}"></th>
             </tr>
-		</tbody>
+        </thead>
+        <tbody>
+            <tr th:if="${#lists.isEmpty(members)}">
+                <td colspan="8" style="padding: 20px; color: #666;">左上のフォームから会員を追加してください。</td>
+            </tr>
+            <tr th:each="member : ${members}">
+                <td class="member-cell">
+                    <div th:text="${member['NAME']}"></div>
+                    <div style="font-size: 11px; color: #666;" th:text="|ID:${member['ID']}|"></div>
+                </td>
+                <td th:each="day : ${weekDays}"
+                    th:with="key=${member['ID'] + '-' + day.toString()}, isReserved=${reservedKeys.contains(key)}">
+                    <form th:action="@{/reservations/toggle}" method="post" class="cell-form">
+                        <input type="hidden" name="memberId" th:value="${member['ID']}">
+                        <input type="hidden" name="date" th:value="${day.toString()}">
+                        <input type="hidden" name="month" th:value="${month}">
+                        <input type="hidden" name="week" th:value="${week}">
+                        <button type="submit"
+                                class="slot-btn"
+                                th:classappend="${isReserved} ? 'reserved' : ''"
+                                th:text="${isReserved} ? '予約済' : ''">
+                        </button>
+                    </form>
+                </td>
+            </tr>
+        </tbody>
     </table>
+
 </body>
 </html>
