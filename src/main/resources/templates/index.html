@@ -7,28 +7,98 @@
         body { font-family: sans-serif; margin: 16px; }
         .msg { background: #e6f4ea; color: #1e4620; padding: 8px 12px; margin-bottom: 10px; border-radius: 4px; }
         .err { background: #fce8e6; color: #8c1d18; padding: 8px 12px; margin-bottom: 10px; border-radius: 4px; }
-        .toolbar { margin-bottom: 12px; }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .legend { display: inline-flex; gap: 10px; align-items: center; font-size: 13px; }
+        .chip {
+            display: inline-block;
+            padding: 2px 8px;
+            border: 1px solid #999;
+            border-radius: 3px;
+            font-size: 12px;
+        }
+        .chip-open { background: #ecfdf5; border-color: #10b981; color: #065f46; }
+        .chip-reserved { background: #2563eb; border-color: #1d4ed8; color: #fff; }
+        .chip-full {
+            background: repeating-linear-gradient(
+                -45deg,
+                #f3f4f6,
+                #f3f4f6 6px,
+                #d1d5db 6px,
+                #d1d5db 12px
+            );
+            color: #991b1b;
+            border-color: #dc2626;
+        }
         table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         th, td { border: 1px solid #ccc; text-align: center; vertical-align: middle; padding: 0; }
-        th { background: #f3f4f6; padding: 8px; }
+        th { background: #f3f4f6; padding: 8px 4px; }
+        th.full-header { background: #fee2e2; color: #991b1b; }
+        .cap-badge {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 1px 6px;
+            border-radius: 10px;
+            font-size: 11px;
+            background: #e5e7eb;
+            color: #374151;
+        }
+        .cap-badge.full { background: #dc2626; color: #fff; font-weight: bold; }
         .member-cell { padding: 8px; font-weight: bold; }
         .cell-form { margin: 0; width: 100%; height: 100%; }
         .slot-btn {
             width: 100%;
-            height: 52px;
+            height: 54px;
             border: none;
-            background: #ffffff;
-            color: #666;
             cursor: pointer;
             font-size: 13px;
+            transition: background 0.15s;
         }
-        .slot-btn:hover { background: #f0f7ff; }
+        /* 予約可能 */
+        .slot-btn.open {
+            background: #f0fdf4;
+            color: #15803d;
+        }
+        .slot-btn.open:hover {
+            background: #bbf7d0;
+            font-weight: bold;
+        }
+        /* 予約済（クリックでキャンセル） */
         .slot-btn.reserved {
             background: #2563eb;
             color: #ffffff;
             font-weight: bold;
         }
-        .slot-btn.reserved:hover { background: #1d4ed8; }
+        .slot-btn.reserved:hover {
+            background: #dc2626;
+        }
+        .slot-btn.reserved .hover-text { display: none; }
+        .slot-btn.reserved:hover .normal-text { display: none; }
+        .slot-btn.reserved:hover .hover-text { display: inline; }
+        /* 満席（斜線・予約不可） */
+        .slot-full {
+            width: 100%;
+            height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: #991b1b;
+            background: repeating-linear-gradient(
+                -45deg,
+                #f9fafb,
+                #f9fafb 6px,
+                #e5e7eb 6px,
+                #e5e7eb 12px
+            );
+            cursor: not-allowed;
+        }
     </style>
 </head>
 <body>
@@ -37,15 +107,20 @@
     <div th:if="${error}" class="err" th:text="${error}"></div>
 
     <div class="toolbar">
-        <a th:href="@{/admin(month=${prevMonth}, week=0)}">←前月</a>
-        <strong th:text="${month}" style="margin: 0 8px;"></strong>
-        <a th:href="@{/admin(month=${nextMonth}, week=0)}">次月→</a>
-        |
-        <a th:if="${week > 0}" th:href="@{/admin(month=${month}, week=${week - 1})}">前の週</a>
-        <span th:text="|第${week + 1}週|" style="margin: 0 6px;"></span>
-        <a th:if="${week < maxWeek}" th:href="@{/admin(month=${month}, week=${week + 1})}">次の週→</a>
-        |
-        <span>白：未予約 ／ 青：予約済（クリックで切替）</span>
+        <div>
+            <a th:href="@{/admin(month=${prevMonth}, week=0)}">←前月</a>
+            <strong th:text="${month}" style="margin: 0 8px;"></strong>
+            <a th:href="@{/admin(month=${nextMonth}, week=0)}">次月→</a>
+            |
+            <a th:if="${week > 0}" th:href="@{/admin(month=${month}, week=${week - 1})}">前の週</a>
+            <span th:text="|第${week + 1}週|" style="margin: 0 6px;"></span>
+            <a th:if="${week < maxWeek}" th:href="@{/admin(month=${month}, week=${week + 1})}">次の週→</a>
+        </div>
+        <div class="legend">
+            <span class="chip chip-open">予約可（クリックで予約）</span>
+            <span class="chip chip-reserved">予約済（クリックでキャンセル）</span>
+            <span class="chip chip-full">満席（10/10・予約不可）</span>
+        </div>
     </div>
 
     <table>
@@ -60,7 +135,15 @@
                         <button type="submit">追加</button>
                     </form>
                 </th>
-                <th th:each="day : ${weekDays}" th:text="${#temporals.format(day, 'M/d (E)')}"></th>
+                <th th:each="day : ${weekDays}"
+                    th:with="dateStr=${day.toString()}, cnt=${dailyCountMap.getOrDefault(dateStr, 0)}, isFull=${cnt >= capacity}"
+                    th:classappend="${isFull} ? 'full-header' : ''">
+                    <div th:text="${#temporals.format(day, 'M/d (E)')}"></div>
+                    <div class="cap-badge"
+                         th:classappend="${isFull} ? 'full' : ''"
+                         th:text="${isFull} ? |満席 (${cnt}/${capacity})| : |${cnt}/${capacity}名|">
+                    </div>
+                </th>
             </tr>
         </thead>
         <tbody>
@@ -73,18 +156,40 @@
                     <div style="font-size: 11px; color: #666;" th:text="|ID:${member['ID']}|"></div>
                 </td>
                 <td th:each="day : ${weekDays}"
-                    th:with="key=${member['ID'] + '-' + day.toString()}, isReserved=${reservedKeys.contains(key)}">
-                    <form th:action="@{/reservations/toggle}" method="post" class="cell-form">
+                    th:with="dateStr=${day.toString()},
+                             key=${member['ID'] + '-' + dateStr},
+                             isReserved=${reservedKeys.contains(key)},
+                             cnt=${dailyCountMap.getOrDefault(dateStr, 0)},
+                             isFull=${cnt >= capacity}">
+
+                    <!-- 1. 予約済：クリックでキャンセル -->
+                    <form th:if="${isReserved}" th:action="@{/reservations/cancel}" method="post" class="cell-form">
                         <input type="hidden" name="memberId" th:value="${member['ID']}">
-                        <input type="hidden" name="date" th:value="${day.toString()}">
+                        <input type="hidden" name="date" th:value="${dateStr}">
                         <input type="hidden" name="month" th:value="${month}">
                         <input type="hidden" name="week" th:value="${week}">
-                        <button type="submit"
-                                class="slot-btn"
-                                th:classappend="${isReserved} ? 'reserved' : ''"
-                                th:text="${isReserved} ? '予約済' : ''">
+                        <button type="submit" class="slot-btn reserved" title="クリックで予約をキャンセル">
+                            <span class="normal-text">予約済</span>
+                            <span class="hover-text">キャンセル</span>
                         </button>
                     </form>
+
+                    <!-- 2. 未予約かつ満席：斜線で予約不可 -->
+                    <div th:if="${!isReserved and isFull}" class="slot-full" title="定員に達しています">
+                        満席
+                    </div>
+
+                    <!-- 3. 未予約かつ空きあり：クリックで予約 -->
+                    <form th:if="${!isReserved and !isFull}" th:action="@{/reservations/reserve}" method="post" class="cell-form">
+                        <input type="hidden" name="memberId" th:value="${member['ID']}">
+                        <input type="hidden" name="date" th:value="${dateStr}">
+                        <input type="hidden" name="month" th:value="${month}">
+                        <input type="hidden" name="week" th:value="${week}">
+                        <button type="submit" class="slot-btn open" title="クリックで予約">
+                            予約可
+                        </button>
+                    </form>
+
                 </td>
             </tr>
         </tbody>

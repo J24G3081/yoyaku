@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 public class Controller_yoyaku {
+
+    private static final int DAILY_CAPACITY = 10;
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -102,22 +105,26 @@ public class Controller_yoyaku {
         }
 
         // 対象月の会員一覧
-     // 105行目付近（対象月の会員一覧）
         var members = jdbcTemplate.queryForList(
                 "SELECT id, name FROM simple_members WHERE target_month = ? ORDER BY id",
                 month.toString()
         );
 
-        // 111行目付近（対象範囲の予約済みキー）
+        // 対象範囲の予約一覧
         var reservations = jdbcTemplate.queryForList(
                 "SELECT member_id, reserve_date FROM simple_reservations WHERE reserve_date BETWEEN ? AND ?",
                 start, end
         );
+
         Set<String> reservedKeys = new HashSet<>();
-        for (Map<String, Object> r : reservations) {
-            reservedKeys.add(r.get("MEMBER_ID") + "-" + r.get("RESERVE_DATE"));
+        Map<String, Integer> dailyCountMap = new HashMap<>();
+        for (var r : reservations) {
+            String dateStr = r.get("RESERVE_DATE").toString();
+            reservedKeys.add(r.get("MEMBER_ID") + "-" + dateStr);
+            dailyCountMap.merge(dateStr, 1, Integer::sum);
         }
 
+        model.addAttribute("capacity", DAILY_CAPACITY);
         model.addAttribute("month", month.toString());
         model.addAttribute("prevMonth", month.minusMonths(1).toString());
         model.addAttribute("nextMonth", month.plusMonths(1).toString());
@@ -126,6 +133,7 @@ public class Controller_yoyaku {
         model.addAttribute("weekDays", weeks.get(week));
         model.addAttribute("members", members);
         model.addAttribute("reservedKeys", reservedKeys);
+        model.addAttribute("dailyCountMap", dailyCountMap);
         return "index";
     }
 
@@ -146,29 +154,52 @@ public class Controller_yoyaku {
         return "redirect:/admin?month=" + monthStr + "&week=" + week;
     }
 
-    @PostMapping("/reservations/toggle")
-    public String toggleReservation(@RequestParam("memberId") long memberId,
-                                    @RequestParam("date") String dateStr,
-                                    @RequestParam("month") String monthStr,
-                                    @RequestParam(name = "week", defaultValue = "0") int week) {
+    @PostMapping("/reservations/reserve")
+    public String reserve(@RequestParam("memberId") long memberId,
+                          @RequestParam("date") String dateStr,
+                          @RequestParam("month") String monthStr,
+                          @RequestParam(name = "week", defaultValue = "0") int week,
+                          RedirectAttributes ra) {
         LocalDate date = LocalDate.parse(dateStr);
-        Integer count = jdbcTemplate.queryForObject(
+
+        Integer already = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM simple_reservations WHERE member_id = ? AND reserve_date = ?",
                 Integer.class, memberId, date
         );
+        if (already != null && already > 0) {
+            return "redirect:/admin?month=" + monthStr + "&week=" + week;
+        }
 
-        if (count != null && count > 0) {
-            // 予約済み → 解除（青 → 白）
-            jdbcTemplate.update(
-                    "DELETE FROM simple_reservations WHERE member_id = ? AND reserve_date = ?",
-                    memberId, date
-            );
-        } else {
-            // 未予約 → 予約（白 → 青）
-            jdbcTemplate.update(
-                    "INSERT INTO simple_reservations (member_id, reserve_date) VALUES (?, ?)",
-                    memberId, date
-            );
+        Integer total = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM simple_reservations WHERE reserve_date = ?",
+                Integer.class, date
+        );
+        if (total != null && total >= DAILY_CAPACITY) {
+            ra.addFlashAttribute("error", dateStr + " は定員（" + DAILY_CAPACITY + "名）に達しているため予約できません。");
+            return "redirect:/admin?month=" + monthStr + "&week=" + week;
+        }
+
+        jdbcTemplate.update(
+                "INSERT INTO simple_reservations (member_id, reserve_date) VALUES (?, ?)",
+                memberId, date
+        );
+        ra.addFlashAttribute("message", dateStr + " の予約を登録しました。");
+        return "redirect:/admin?month=" + monthStr + "&week=" + week;
+    }
+
+    @PostMapping("/reservations/cancel")
+    public String cancel(@RequestParam("memberId") long memberId,
+                         @RequestParam("date") String dateStr,
+                         @RequestParam("month") String monthStr,
+                         @RequestParam(name = "week", defaultValue = "0") int week,
+                         RedirectAttributes ra) {
+        LocalDate date = LocalDate.parse(dateStr);
+        int deleted = jdbcTemplate.update(
+                "DELETE FROM simple_reservations WHERE member_id = ? AND reserve_date = ?",
+                memberId, date
+        );
+        if (deleted > 0) {
+            ra.addFlashAttribute("message", dateStr + " の予約をキャンセルしました。");
         }
         return "redirect:/admin?month=" + monthStr + "&week=" + week;
     }
